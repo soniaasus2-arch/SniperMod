@@ -6,7 +6,7 @@ namespace SniperMod;
 public class SniperRole : ImpostorRole, ICustomRole
 {
     public string RoleName => "Sniper";
-    public string RoleDescription => "Elimine de longe.";
+    public string RoleDescription => "Kill from afar.";
     public string RoleLongDescription => "Mire e atire de longe.";
     public Color RoleColor => Palette.ImpostorRed;
     public ModdedRoleTeams Team => ModdedRoleTeams.Impostor;
