@@ -1,17 +1,29 @@
 name: build
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Unpack source
+        run: |
+          if [ -f SniperMod.zip ]; then
+            unzip -o SniperMod.zip -x '.github/*'
+            rm SniperMod.zip
+            git config user.name "github-actions"
+            git config user.email "github-actions@users.noreply.github.com"
+            git add -A
+            git commit -m "Unpack source"
+            git push
+          fi
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - run: unzip -o SniperMod.zip -d src
-      - run: dotnet build src/SniperMod.csproj -c Release
+      - run: dotnet build SniperMod.csproj -c Release
       - uses: actions/upload-artifact@v4
         with:
           name: SniperMod
-          path: src/bin/Release/net6.0/SniperMod.dll
+          path: bin/Release/net6.0/SniperMod.dll
           if-no-files-found: error
