@@ -14,7 +14,7 @@ public abstract class SniperButtonBase : CustomActionButton
 
 public class AimButton : SniperButtonBase
 {
-    public override string Name => "Mirar";
+    public override string Name => "Aim";
     public override float Cooldown => 0.5f;
     public override float InitialCooldown => 0f;
     protected override void OnClick() => SniperController.ToggleAim();
@@ -22,7 +22,7 @@ public class AimButton : SniperButtonBase
 
 public class ShootButton : SniperButtonBase
 {
-    public override string Name => "Atirar";
+    public override string Name => "Shoot";
     public override float Cooldown => SniperConfig.Cooldown;
     public override bool CanUse() => base.CanUse() && SniperController.CanShoot;
     protected override void OnClick() => SniperController.Shoot();
@@ -30,7 +30,7 @@ public class ShootButton : SniperButtonBase
 
 public class BreathButton : SniperButtonBase
 {
-    public override string Name => "Respirar";
+    public override string Name => "Breathe";
     public override float Cooldown => SniperConfig.BreathCooldown;
     public override float InitialCooldown => 0f;
     public override float EffectDuration => SniperConfig.BreathDuration;

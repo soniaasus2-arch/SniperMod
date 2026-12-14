@@ -15,7 +15,7 @@ public static class SniperAlert
     {
         if (shooter.Data?.Role is not SniperRole || ShipStatus.Instance == null) return;
 
-        var roomName = "um corredor";
+        var roomName = "a hallway";
         foreach (var room in ShipStatus.Instance.AllRooms)
         {
             if (room.roomArea != null && room.roomArea.OverlapPoint(position))
@@ -25,7 +25,7 @@ public static class SniperAlert
             }
         }
 
-        HudManager.Instance.Notifier.AddDisconnectMessage($"Tiro de sniper! Veio de: {roomName}");
+        HudManager.Instance.Notifier.AddDisconnectMessage($"Sniper shot! It came from: {roomName}");
         if (shooter.AmOwner) return;
 
         shotPosition = position;
