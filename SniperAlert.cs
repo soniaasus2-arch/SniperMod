@@ -1,37 +1,61 @@
-using MiraAPI.Networking;
 using Reactor.Networking.Attributes;
-using Reactor.Networking.Rpc;
 using UnityEngine;
 
 namespace SniperMod;
 
 public static class SniperAlert
 {
-    // RPC que avisa todos os clientes com o mod que um tiro foi disparado.
-    // O MiraAPI/Reactor serializa Vector2 e float automaticamente.
-    [MethodRpc((uint)SniperModRpc.SniperShot)]
-    public static void RpcSniperShot(PlayerControl sender, Vector2 origin, Vector2 direction, float range)
+    private const uint ShotRpcId = 1;
+    private const uint AlertRpcId = 0;
+
+    private static GameObject? arrow;
+    private static Vector2 shotPosition;
+    private static float arrowUntil;
+
+    [MethodRpc(AlertRpcId)]
+    public static void RpcSniperAlert(this PlayerControl shooter, Vector2 position)
     {
-        if (sender == PlayerControl.LocalPlayer) return; // quem atirou já tem a bala local
-        SniperController.SpawnRemoteBullet(origin, direction, range);
+        if (shooter.Data?.Role is not SniperRole || ShipStatus.Instance == null) return;
+
+        var roomName = "um corredor";
+        foreach (var room in ShipStatus.Instance.AllRooms)
+        {
+            if (room.roomArea != null && room.roomArea.OverlapPoint(position))
+            {
+                roomName = TranslationController.Instance.GetString(room.RoomId);
+                break;
+            }
+        }
+
+        HudManager.Instance.Notifier.AddDisconnectMessage($"Tiro de sniper! Veio de: {roomName}");
+        if (shooter.AmOwner) return;
+
+        shotPosition = position;
+        arrowUntil = Time.time + SniperConfig.ArrowDuration;
+        if (arrow == null) arrow = SniperController.Spawn("arrow");
     }
 
-    // Mantém a sua RPC de alerta original (se já existir, não precisa duplicar)
-    [MethodRpc((uint)SniperModRpc.SniperAlert)]
-    public static void RpcSniperAlert(PlayerControl shooter, Vector2 shotFrom)
+    [MethodRpc(ShotRpcId)]
+    public static void RpcSniperShot(this PlayerControl sender, Vector2 origin, Vector2 direction, float range)
     {
-        // Aqui você pode tocar um som, mostrar um aviso, etc.
-        // Exemplo simples: nada visual por enquanto
+        if (sender.AmOwner) return;
+        SniperController.SpawnRemoteBullet(origin, direction, range);
     }
 
     public static void Tick()
     {
-        // Se você tinha lógica de tick aqui, mantenha
-    }
-}
+        if (arrow == null) return;
+        if (Time.time >= arrowUntil || MeetingHud.Instance != null || PlayerControl.LocalPlayer == null)
+        {
+            Object.Destroy(arrow);
+            arrow = null;
+            return;
+        }
 
-public enum SniperModRpc : uint
-{
-    SniperShot = 1,
-    SniperAlert = 2
+        var origin = PlayerControl.LocalPlayer.GetTruePosition();
+        var direction = (shotPosition - origin).normalized;
+        var position = origin + direction * 1.5f;
+        arrow.transform.position = new Vector3(position.x, position.y, -7f);
+        arrow.transform.rotation = SniperController.Rotation(direction);
+    }
 }
