@@ -2,7 +2,7 @@ namespace SniperMod;
 
 public static class SniperConfig
 {
-    public const float Cooldown = 9f;
+    public const float Cooldown = 20f;
     public static readonly float[] ZoomSizes = { 4.5f, 6f, 8f };
     public const float ShakeAmplitude = 0.22f;
     public const float BulletSpeed = 14f;
