@@ -5,8 +5,8 @@ namespace SniperMod;
 
 public static class SniperAlert
 {
-    private const uint ShotRpcId = 1;
     private const uint AlertRpcId = 0;
+    private const uint ShotRpcId = 1;
 
     private static GameObject? arrow;
     private static Vector2 shotPosition;
@@ -17,7 +17,7 @@ public static class SniperAlert
     {
         if (shooter.Data?.Role is not SniperRole || ShipStatus.Instance == null) return;
 
-        var roomName = "a hallway";
+        var roomName = "um corredor";
         foreach (var room in ShipStatus.Instance.AllRooms)
         {
             if (room.roomArea != null && room.roomArea.OverlapPoint(position))
@@ -27,7 +27,7 @@ public static class SniperAlert
             }
         }
 
-        HudManager.Instance.Notifier.AddDisconnectMessage($"Sniper shot! It came from: {roomName}");
+        HudManager.Instance.Notifier.AddDisconnectMessage($"Tiro de sniper! Veio de: {roomName}");
         if (shooter.AmOwner) return;
 
         shotPosition = position;
@@ -36,9 +36,9 @@ public static class SniperAlert
     }
 
     [MethodRpc(ShotRpcId)]
-    public static void RpcSniperShot(this PlayerControl sender, Vector2 origin, Vector2 direction, float range)
+    public static void RpcSniperShot(this PlayerControl shooter, Vector2 origin, Vector2 direction, float range)
     {
-        if (sender.AmOwner) return;
+        if (shooter.AmOwner) return;
         SniperController.SpawnRemoteBullet(origin, direction, range);
     }
 
