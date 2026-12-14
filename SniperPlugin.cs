@@ -1,6 +1,6 @@
 using BepInEx;
 using HarmonyLib;
-using MiraAPI.Plugin;
+using MiraAPI;
 using Reactor;
 using Reactor.Networking.Attributes;
 using UnityEngine;
