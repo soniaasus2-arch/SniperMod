@@ -12,7 +12,7 @@ public abstract class SniperButtonBase : CustomActionButton
 
 public class AimButton : SniperButtonBase
 {
-    public override string Name => "Mirar";
+    public override string Name => "Aim";
     public override LoadableAsset<Sprite> Sprite { get; } =
         new LoadableResourceAsset("SniperMod.Resources.sniper.png");
     public override float Cooldown => 0.5f;
@@ -22,7 +22,7 @@ public class AimButton : SniperButtonBase
 
 public class ShootButton : SniperButtonBase
 {
-    public override string Name => "Atirar";
+    public override string Name => "Shoot";
     public override LoadableAsset<Sprite> Sprite { get; } =
         new LoadableResourceAsset("SniperMod.Resources.shoot.png");
     public override float Cooldown => SniperConfig.Cooldown;
