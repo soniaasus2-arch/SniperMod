@@ -25,3 +25,9 @@ public partial class SniperPlugin : BasePlugin, IMiraPlugin
         new Harmony(Id).PatchAll();
     }
 }
+
+[HarmonyPatch(typeof(AmongUsClient), nameof(AmongUsClient.StartGame))]
+public static class StartGamePatch
+{
+    public static void Postfix() => SniperController.ClearAll();
+}
