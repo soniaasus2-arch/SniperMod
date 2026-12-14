@@ -3,7 +3,7 @@ using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
 using MiraAPI;
 using Reactor;
-using Reactor.Networking.Attributes;
+using Reactor.Networking.Shared;
 using UnityEngine;
 
 namespace SniperMod;
