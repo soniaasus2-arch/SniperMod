@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using HarmonyLib;
 using MiraAPI.Networking;
 using MiraAPI.Utilities.Assets;
@@ -5,13 +6,25 @@ using UnityEngine;
 
 namespace SniperMod;
 
-// Everything here is local: the rifle, crosshair and bullet exist only on the sniper's device.
+// Rifle, mira e bala local existem só no cliente do sniper.
+// Balas remotas (remoteBullets) existem em todos os clientes com o mod.
 public static class SniperController
 {
     private static GameObject? rifle, crosshair, bullet;
     private static Vector2 aimPoint, bulletDirection;
     private static float normalSize, normalSpeed, breathUntil, bulletRange;
     private static int zoomIndex;
+
+    // Balas disparadas por outros jogadores (visíveis só para quem tem o mod)
+    private static readonly List<RemoteBullet> remoteBullets = new();
+
+    private class RemoteBullet
+    {
+        public GameObject Obj = null!;
+        public Vector2 Dir;
+        public float Range;
+        public Vector2 Pos;
+    }
 
     public static bool IsAiming { get; private set; }
     public static bool CanShoot => IsAiming && bullet == null;
@@ -63,18 +76,25 @@ public static class SniperController
     {
         if (!CanShoot || crosshair == null) return;
         var origin = PlayerControl.LocalPlayer.GetTruePosition();
-        // The bullet goes where the shaking crosshair is at this instant.
         var delta = (Vector2)crosshair.transform.position - origin;
         if (delta.magnitude < 0.1f) return;
+
         bulletDirection = delta.normalized;
         bulletRange = delta.magnitude + SniperConfig.HitRadius;
+
         bullet = Spawn("bullet");
         bullet.transform.position = new Vector3(origin.x, origin.y, -5f);
         bullet.transform.rotation = Rotation(bulletDirection);
+
+        // Avisa os outros clientes com o mod
+        SniperAlert.RpcSniperShot(PlayerControl.LocalPlayer, origin, bulletDirection, bulletRange);
     }
 
     public static void Tick()
     {
+        // Atualiza balas remotas mesmo sem estar mirando
+        UpdateRemoteBullets();
+
         if (!IsAiming) return;
 
         var player = PlayerControl.LocalPlayer;
@@ -126,7 +146,6 @@ public static class SniperController
         var touch = Input.mousePosition;
         var x = touch.x / Screen.width;
         var y = touch.y / Screen.height;
-        // Ignore touches on the joystick, ability buttons and top menu.
         if ((y < 0.4f && (x < 0.3f || x > 0.55f)) || (y > 0.8f && x > 0.75f)) return;
         var world = camera.ScreenToWorldPoint(touch);
         aimPoint = new Vector2(world.x, world.y);
@@ -140,7 +159,7 @@ public static class SniperController
 
         if (PhysicsHelpers.AnythingBetween(from, to, Constants.ShipAndObjectsMask, false))
         {
-            StopAim(); // hit a wall
+            StopAim(); // bateu na parede
             return;
         }
 
@@ -163,7 +182,55 @@ public static class SniperController
 
         bulletRange -= step;
         bullet.transform.position = new Vector3(to.x, to.y, -5f);
-        if (bulletRange <= 0f) StopAim(); // missed
+        if (bulletRange <= 0f) StopAim(); // errou
+    }
+
+    // ---- Sincronização visual para outros clientes ----
+
+    public static void SpawnRemoteBullet(Vector2 origin, Vector2 dir, float range)
+    {
+        var obj = Spawn("bullet");
+        if (obj == null) return;
+        obj.transform.position = new Vector3(origin.x, origin.y, -5f);
+        obj.transform.rotation = Rotation(dir);
+        remoteBullets.Add(new RemoteBullet { Obj = obj, Dir = dir, Range = range, Pos = origin });
+    }
+
+    private static void UpdateRemoteBullets()
+    {
+        for (int i = remoteBullets.Count - 1; i >= 0; i--)
+        {
+            var rb = remoteBullets[i];
+            var step = Mathf.Min(SniperConfig.BulletSpeed * Time.deltaTime, rb.Range);
+            var from = rb.Pos;
+            var to = from + rb.Dir * step;
+
+            if (PhysicsHelpers.AnythingBetween(from, to, Constants.ShipAndObjectsMask, false))
+            {
+                Object.Destroy(rb.Obj);
+                remoteBullets.RemoveAt(i);
+                continue;
+            }
+
+            rb.Pos = to;
+            rb.Range -= step;
+            if (rb.Obj != null)
+                rb.Obj.transform.position = new Vector3(to.x, to.y, -5f);
+
+            if (rb.Range <= 0f)
+            {
+                Object.Destroy(rb.Obj);
+                remoteBullets.RemoveAt(i);
+            }
+        }
+    }
+
+    public static void ClearAll()
+    {
+        StopAim();
+        foreach (var rb in remoteBullets)
+            if (rb.Obj != null) Object.Destroy(rb.Obj);
+        remoteBullets.Clear();
     }
 
     public static Quaternion Rotation(Vector2 direction) =>
@@ -172,8 +239,8 @@ public static class SniperController
     public static GameObject Spawn(string name)
     {
         var obj = new GameObject("Sniper_" + name);
-        obj.AddComponent<SpriteRenderer>().sprite =
-            new LoadableResourceAsset($"SniperMod.Resources.{name}.png").LoadAsset();
+        var sprite = new LoadableResourceAsset($"SniperMod.Resources.{name}.png").LoadAsset();
+        obj.AddComponent<SpriteRenderer>().sprite = sprite;
         return obj;
     }
 
