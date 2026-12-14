@@ -39,8 +39,9 @@ public static class SniperController
         player.MyPhysics.Speed = 0f;
         player.NetTransform.Halt();
         aimPoint = player.GetTruePosition() + Vector2.right * 2f;
-        rifle = Spawn("rifle");
-        crosshair = Spawn("crosshair");
+        zoomIndex = 0; // sempre começa na lente 1,5x
+        rifle = Spawn("rifle", 1.3f);
+        crosshair = Spawn("crosshair", 5.0f);
         IsAiming = true;
     }
 
@@ -66,7 +67,7 @@ public static class SniperController
         PlayerControl.LocalPlayer.MyPhysics.Speed = normalSpeed;
     }
 
-    public static void NextZoom() => zoomIndex = (zoomIndex + 1) % SniperConfig.ZoomSizes.Length;
+    public static void NextZoom() => zoomIndex = (zoomIndex + 1) % SniperConfig.ZoomFactors.Length;
 
     public static void Shoot()
     {
@@ -78,11 +79,10 @@ public static class SniperController
         bulletDirection = delta.normalized;
         bulletRange = delta.magnitude + SniperConfig.HitRadius;
 
-        bullet = Spawn("bullet");
+        bullet = Spawn("bullet", 0.45f);
         bullet.transform.position = new Vector3(origin.x, origin.y, -5f);
         bullet.transform.rotation = Rotation(bulletDirection);
 
-        // Envia a bala visual para os outros jogadores com o mod
         PlayerControl.LocalPlayer.RpcSniperShot(origin, bulletDirection, bulletRange);
     }
 
@@ -110,14 +110,18 @@ public static class SniperController
 
         ReadAim(camera);
 
-        // Tremor contínuo da câmera e da mira
         var t = Time.time * 3f;
         var shake = new Vector2(Mathf.PerlinNoise(t, 0f) - 0.5f, Mathf.PerlinNoise(0f, t) - 0.5f) *
                     (SniperConfig.ShakeAmplitude * 2f);
 
-        camera.orthographicSize = SniperConfig.ZoomSizes[zoomIndex];
+        // Calcula o zoom dividindo o normal pelo fator e limita para nunca abrir o fora do mapa
+        var factor = SniperConfig.ZoomFactors[zoomIndex];
+        var targetSize = normalSize / Mathf.Max(factor, 1f);
+        camera.orthographicSize = Mathf.Min(targetSize, normalSize);
+
         var follower = camera.GetComponent<FollowerCamera>();
         if (follower != null) follower.Offset = shake;
+
         HudManager.Instance.ShadowQuad.gameObject.SetActive(false);
 
         var origin = player.GetTruePosition();
@@ -187,7 +191,7 @@ public static class SniperController
 
     public static void SpawnRemoteBullet(Vector2 origin, Vector2 dir, float range)
     {
-        var obj = Spawn("bullet");
+        var obj = Spawn("bullet", 0.45f);
         if (obj == null) return;
         obj.transform.position = new Vector3(origin.x, origin.y, -5f);
         obj.transform.rotation = Rotation(dir);
@@ -238,11 +242,19 @@ public static class SniperController
     public static Quaternion Rotation(Vector2 direction) =>
         Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg);
 
-    public static GameObject Spawn(string name)
+    public static GameObject Spawn(string name, float targetWidth = 0.6f)
     {
         var obj = new GameObject("Sniper_" + name);
-        obj.AddComponent<SpriteRenderer>().sprite =
-            new LoadableResourceAsset($"SniperMod.Resources.{name}.png").LoadAsset();
+        var sr = obj.AddComponent<SpriteRenderer>();
+        sr.sprite = new LoadableResourceAsset($"SniperMod.Resources.{name}.png").LoadAsset();
+
+        if (sr.sprite != null && targetWidth > 0f)
+        {
+            var width = sr.sprite.bounds.size.x;
+            if (width > 0.0001f)
+                obj.transform.localScale = Vector3.one * (targetWidth / width);
+        }
+
         return obj;
     }
 
