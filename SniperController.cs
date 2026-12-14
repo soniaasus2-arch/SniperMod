@@ -6,8 +6,6 @@ using UnityEngine;
 
 namespace SniperMod;
 
-// Rifle, mira e bala local existem só no cliente do sniper.
-// Balas remotas (remoteBullets) existem em todos os clientes com o mod.
 public static class SniperController
 {
     private static GameObject? rifle, crosshair, bullet;
@@ -15,9 +13,7 @@ public static class SniperController
     private static float normalSize, normalSpeed, breathUntil, bulletRange;
     private static int zoomIndex;
 
-    // Balas disparadas por outros jogadores (visíveis só para quem tem o mod)
     private static readonly List<RemoteBullet> remoteBullets = new();
-
     private class RemoteBullet
     {
         public GameObject Obj = null!;
@@ -92,7 +88,6 @@ public static class SniperController
 
     public static void Tick()
     {
-        // Atualiza balas remotas mesmo sem estar mirando
         UpdateRemoteBullets();
 
         if (!IsAiming) return;
@@ -159,7 +154,7 @@ public static class SniperController
 
         if (PhysicsHelpers.AnythingBetween(from, to, Constants.ShipAndObjectsMask, false))
         {
-            StopAim(); // bateu na parede
+            StopAim();
             return;
         }
 
@@ -182,10 +177,8 @@ public static class SniperController
 
         bulletRange -= step;
         bullet.transform.position = new Vector3(to.x, to.y, -5f);
-        if (bulletRange <= 0f) StopAim(); // errou
+        if (bulletRange <= 0f) StopAim();
     }
-
-    // ---- Sincronização visual para outros clientes ----
 
     public static void SpawnRemoteBullet(Vector2 origin, Vector2 dir, float range)
     {
@@ -214,8 +207,7 @@ public static class SniperController
 
             rb.Pos = to;
             rb.Range -= step;
-            if (rb.Obj != null)
-                rb.Obj.transform.position = new Vector3(to.x, to.y, -5f);
+            if (rb.Obj != null) rb.Obj.transform.position = new Vector3(to.x, to.y, -5f);
 
             if (rb.Range <= 0f)
             {
@@ -239,8 +231,8 @@ public static class SniperController
     public static GameObject Spawn(string name)
     {
         var obj = new GameObject("Sniper_" + name);
-        var sprite = new LoadableResourceAsset($"SniperMod.Resources.{name}.png").LoadAsset();
-        obj.AddComponent<SpriteRenderer>().sprite = sprite;
+        obj.AddComponent<SpriteRenderer>().sprite =
+            new LoadableResourceAsset($"SniperMod.Resources.{name}.png").LoadAsset();
         return obj;
     }
 
