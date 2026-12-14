@@ -1,28 +1,27 @@
 using BepInEx;
+using BepInEx.Configuration;
 using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
 using MiraAPI;
-using Reactor.Networking.Shared;
-using UnityEngine;
+using MiraAPI.PluginLoading;
+using Reactor;
+using Reactor.Networking;
+using Reactor.Networking.Attributes;
 
 namespace SniperMod;
 
-[BepInPlugin("com.soniaasus2.snipermod", "SniperMod", "1.0.0")]
+[BepInAutoPlugin("davi.sniper", "SniperMod")]
 [BepInDependency(ReactorPlugin.Id)]
 [BepInDependency(MiraApiPlugin.Id)]
 [ReactorModFlags(ModFlags.RequireOnAllClients)]
-public class SniperPlugin : BasePlugin, IMiraPlugin
+public partial class SniperPlugin : BasePlugin, IMiraPlugin
 {
-    public Harmony Harmony { get; } = new("SniperMod");
+    public string OptionsTitleText => "Sniper";
+
+    public ConfigFile GetConfigFile() => Config;
 
     public override void Load()
     {
-        Harmony.PatchAll();
+        new Harmony(Id).PatchAll();
     }
-}
-
-[HarmonyPatch(typeof(AmongUsClient), nameof(AmongUsClient.StartGame))]
-public static class StartGamePatch
-{
-    public static void Postfix() => SniperController.ClearAll();
 }
