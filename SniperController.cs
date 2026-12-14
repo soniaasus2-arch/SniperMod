@@ -10,10 +10,11 @@ public static class SniperController
 {
     private static GameObject? rifle, crosshair, bullet;
     private static Vector2 aimPoint, bulletDirection;
-    private static float normalSize, normalSpeed, breathUntil, bulletRange;
+    private static float normalSize, normalSpeed, bulletRange;
     private static int zoomIndex;
 
     private static readonly List<RemoteBullet> remoteBullets = new();
+
     private class RemoteBullet
     {
         public GameObject Obj = null!;
@@ -38,7 +39,6 @@ public static class SniperController
         player.MyPhysics.Speed = 0f;
         player.NetTransform.Halt();
         aimPoint = player.GetTruePosition() + Vector2.right * 2f;
-        breathUntil = 0f;
         rifle = Spawn("rifle");
         crosshair = Spawn("crosshair");
         IsAiming = true;
@@ -60,11 +60,11 @@ public static class SniperController
             if (follower != null) follower.Offset = Vector2.zero;
         }
 
-        if (HudManager.InstanceExists) HudManager.Instance.ShadowQuad.gameObject.SetActive(!PlayerControl.LocalPlayer.Data.IsDead);
+        if (HudManager.InstanceExists)
+            HudManager.Instance.ShadowQuad.gameObject.SetActive(!PlayerControl.LocalPlayer.Data.IsDead);
+
         PlayerControl.LocalPlayer.MyPhysics.Speed = normalSpeed;
     }
-
-    public static void HoldBreath() => breathUntil = Time.time + SniperConfig.BreathDuration;
 
     public static void NextZoom() => zoomIndex = (zoomIndex + 1) % SniperConfig.ZoomSizes.Length;
 
@@ -82,12 +82,19 @@ public static class SniperController
         bullet.transform.position = new Vector3(origin.x, origin.y, -5f);
         bullet.transform.rotation = Rotation(bulletDirection);
 
-        // Avisa os outros clientes com o mod
-        SniperAlert.RpcSniperShot(PlayerControl.LocalPlayer, origin, bulletDirection, bulletRange);
+        // Envia a bala visual para os outros jogadores com o mod
+        PlayerControl.LocalPlayer.RpcSniperShot(origin, bulletDirection, bulletRange);
     }
 
     public static void Tick()
     {
+        if (MeetingHud.Instance != null || ExileController.Instance != null)
+        {
+            if (IsAiming) StopAim();
+            ClearRemoteBullets();
+            return;
+        }
+
         UpdateRemoteBullets();
 
         if (!IsAiming) return;
@@ -95,7 +102,7 @@ public static class SniperController
         var player = PlayerControl.LocalPlayer;
         var camera = Camera.main;
         if (camera == null || player == null || player.Data == null || player.Data.IsDead ||
-            player.Data.Role is not SniperRole || MeetingHud.Instance != null || ExileController.Instance != null)
+            player.Data.Role is not SniperRole)
         {
             StopAim();
             return;
@@ -103,13 +110,10 @@ public static class SniperController
 
         ReadAim(camera);
 
-        var shake = Vector2.zero;
-        if (Time.time >= breathUntil)
-        {
-            var t = Time.time * 3f;
-            shake = new Vector2(Mathf.PerlinNoise(t, 0f) - 0.5f, Mathf.PerlinNoise(0f, t) - 0.5f) *
+        // Tremor contínuo da câmera e da mira
+        var t = Time.time * 3f;
+        var shake = new Vector2(Mathf.PerlinNoise(t, 0f) - 0.5f, Mathf.PerlinNoise(0f, t) - 0.5f) *
                     (SniperConfig.ShakeAmplitude * 2f);
-        }
 
         camera.orthographicSize = SniperConfig.ZoomSizes[zoomIndex];
         var follower = camera.GetComponent<FollowerCamera>();
@@ -118,6 +122,7 @@ public static class SniperController
 
         var origin = player.GetTruePosition();
         var direction = (aimPoint - origin).normalized;
+
         if (rifle != null)
         {
             var hand = origin + direction * 0.4f + Vector2.up * 0.2f;
@@ -171,7 +176,7 @@ public static class SniperController
             var shotFrom = shooter.GetTruePosition();
             StopAim();
             shooter.RpcCustomMurder(target, teleportMurderer: false);
-            SniperAlert.RpcSniperAlert(shooter, shotFrom);
+            shooter.RpcSniperAlert(shotFrom);
             return;
         }
 
@@ -217,12 +222,17 @@ public static class SniperController
         }
     }
 
-    public static void ClearAll()
+    private static void ClearRemoteBullets()
     {
-        StopAim();
         foreach (var rb in remoteBullets)
             if (rb.Obj != null) Object.Destroy(rb.Obj);
         remoteBullets.Clear();
+    }
+
+    public static void ClearAll()
+    {
+        StopAim();
+        ClearRemoteBullets();
     }
 
     public static Quaternion Rotation(Vector2 direction) =>
