@@ -1,0 +1,52 @@
+using Reactor.Networking.Attributes;
+using UnityEngine;
+
+namespace SniperMod;
+
+public static class SniperAlert
+{
+    private const uint ShotRpcId = 0;
+    private static GameObject? arrow;
+    private static Vector2 shotPosition;
+    private static float arrowUntil;
+
+    [MethodRpc(ShotRpcId)]
+    public static void RpcSniperAlert(this PlayerControl shooter, Vector2 position)
+    {
+        if (shooter.Data?.Role is not SniperRole || ShipStatus.Instance == null) return;
+
+        var roomName = "um corredor";
+        foreach (var room in ShipStatus.Instance.AllRooms)
+        {
+            if (room.roomArea != null && room.roomArea.OverlapPoint(position))
+            {
+                roomName = TranslationController.Instance.GetString(room.RoomId);
+                break;
+            }
+        }
+
+        HudManager.Instance.Notifier.AddDisconnectMessage($"Tiro de sniper! Veio de: {roomName}");
+        if (shooter.AmOwner) return;
+
+        shotPosition = position;
+        arrowUntil = Time.time + SniperConfig.ArrowDuration;
+        if (arrow == null) arrow = SniperController.Spawn("arrow");
+    }
+
+    public static void Tick()
+    {
+        if (arrow == null) return;
+        if (Time.time >= arrowUntil || MeetingHud.Instance != null || PlayerControl.LocalPlayer == null)
+        {
+            Object.Destroy(arrow);
+            arrow = null;
+            return;
+        }
+
+        var origin = PlayerControl.LocalPlayer.GetTruePosition();
+        var direction = (shotPosition - origin).normalized;
+        var position = origin + direction * 1.5f;
+        arrow.transform.position = new Vector3(position.x, position.y, -7f);
+        arrow.transform.rotation = SniperController.Rotation(direction);
+    }
+}
